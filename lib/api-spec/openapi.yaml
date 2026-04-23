@@ -3,20 +3,19 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Quick Agreements API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
-    description: Health operations
+  - name: agreements
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +23,93 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /agreements:
+    get:
+      operationId: listAgreements
+      tags: [agreements]
+      summary: List recent agreements
+      responses:
+        "200":
+          description: List of agreements
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AgreementSummary"
+    post:
+      operationId: createAgreement
+      tags: [agreements]
+      summary: Create a new agreement (homeowner draft + signature)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAgreementBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Agreement"
+  /agreements/stats:
+    get:
+      operationId: getAgreementStats
+      tags: [agreements]
+      summary: Dashboard summary
+      responses:
+        "200":
+          description: Stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgreementStats"
+  /agreements/{shareToken}:
+    get:
+      operationId: getAgreementByToken
+      tags: [agreements]
+      summary: Get an agreement by share token (contractor signing link)
+      parameters:
+        - name: shareToken
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Agreement
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Agreement"
+        "404":
+          description: Not found
+  /agreements/{shareToken}/sign:
+    post:
+      operationId: signAgreement
+      tags: [agreements]
+      summary: Contractor signs an agreement
+      parameters:
+        - name: shareToken
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignAgreementBody"
+      responses:
+        "200":
+          description: Signed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Agreement"
 components:
   schemas:
     HealthStatus:
@@ -31,6 +117,161 @@ components:
       properties:
         status:
           type: string
+      required: [status]
+    AgreementStatus:
+      type: string
+      enum: [pending_contractor, fully_signed]
+    Agreement:
+      type: object
+      properties:
+        id:
+          type: string
+        shareToken:
+          type: string
+        title:
+          type: string
+        projectDescription:
+          type: string
+        propertyAddress:
+          type: string
+        totalAmount:
+          type: number
+        startDate:
+          type: string
+        endDate:
+          type: string
+        paymentTerms:
+          type: string
+        homeownerName:
+          type: string
+        homeownerEmail:
+          type: string
+        homeownerSignature:
+          type: string
+        homeownerSignedAt:
+          type: string
+        contractorName:
+          type: string
+        contractorEmail:
+          type: string
+        contractorSignature:
+          type: string
+          nullable: true
+        contractorSignedAt:
+          type: string
+          nullable: true
+        status:
+          $ref: "#/components/schemas/AgreementStatus"
+        createdAt:
+          type: string
       required:
+        - id
+        - shareToken
+        - title
+        - projectDescription
+        - propertyAddress
+        - totalAmount
+        - startDate
+        - endDate
+        - paymentTerms
+        - homeownerName
+        - homeownerEmail
+        - homeownerSignature
+        - homeownerSignedAt
+        - contractorName
+        - contractorEmail
         - status
-
+        - createdAt
+    AgreementSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        shareToken:
+          type: string
+        title:
+          type: string
+        homeownerName:
+          type: string
+        contractorName:
+          type: string
+        totalAmount:
+          type: number
+        status:
+          $ref: "#/components/schemas/AgreementStatus"
+        createdAt:
+          type: string
+      required: [id, shareToken, title, homeownerName, contractorName, totalAmount, status, createdAt]
+    AgreementStats:
+      type: object
+      properties:
+        total:
+          type: integer
+        pending:
+          type: integer
+        signed:
+          type: integer
+        totalValue:
+          type: number
+        signedValue:
+          type: number
+      required: [total, pending, signed, totalValue, signedValue]
+    CreateAgreementBody:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+        projectDescription:
+          type: string
+          minLength: 1
+        propertyAddress:
+          type: string
+          minLength: 1
+        totalAmount:
+          type: number
+          minimum: 0
+        startDate:
+          type: string
+          minLength: 1
+        endDate:
+          type: string
+          minLength: 1
+        paymentTerms:
+          type: string
+          minLength: 1
+        homeownerName:
+          type: string
+          minLength: 1
+        homeownerEmail:
+          type: string
+          format: email
+        homeownerSignature:
+          type: string
+          minLength: 1
+        contractorName:
+          type: string
+          minLength: 1
+        contractorEmail:
+          type: string
+          format: email
+      required:
+        - title
+        - projectDescription
+        - propertyAddress
+        - totalAmount
+        - startDate
+        - endDate
+        - paymentTerms
+        - homeownerName
+        - homeownerEmail
+        - homeownerSignature
+        - contractorName
+        - contractorEmail
+    SignAgreementBody:
+      type: object
+      properties:
+        contractorSignature:
+          type: string
+          minLength: 1
+      required: [contractorSignature]

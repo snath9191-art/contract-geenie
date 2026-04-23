@@ -25,3 +25,13 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - `pnpm --filter @workspace/api-server run dev` — run API server locally
 
 See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.
+
+## Quick Agreements app (`artifacts/agreements`)
+
+Homeowner + contractor agreement signing tool. Flow:
+1. Homeowner fills `/new`, signs, submits → backend creates agreement and emails the contractor a sign link.
+2. Contractor opens `/sign/:shareToken`, signs → backend marks fully_signed and emails both parties a signed copy.
+
+- Email is sent via the Resend integration (`artifacts/api-server/src/lib/resend.ts` — never cache the client). The `from_email` configured in the user's Resend connection is used.
+- DB schema: `lib/db/src/schema/agreements.ts` (drizzle).
+- Routes: `artifacts/api-server/src/routes/agreements.ts`.
