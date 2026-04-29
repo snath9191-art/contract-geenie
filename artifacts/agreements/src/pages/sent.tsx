@@ -5,14 +5,17 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { CheckCircle2, Copy, Eye, Send } from "lucide-react";
 import { Link } from "wouter";
-import { useGetAgreementByToken } from "@workspace/api-client-react";
+import { useGetAgreementByToken, getGetAgreementByTokenQueryKey } from "@workspace/api-client-react";
 
 export default function Sent() {
   const { shareToken } = useParams<{ shareToken: string }>();
   const { toast } = useToast();
   
   const { data: agreement, isLoading } = useGetAgreementByToken(shareToken || "", {
-    query: { enabled: !!shareToken }
+    query: {
+      queryKey: getGetAgreementByTokenQueryKey(shareToken || ""),
+      enabled: !!shareToken,
+    },
   });
 
   const signLink = `${window.location.origin}/sign/${shareToken}`;

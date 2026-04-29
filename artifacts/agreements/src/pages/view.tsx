@@ -1,5 +1,5 @@
 import { useParams, Link } from "wouter";
-import { useGetAgreementByToken } from "@workspace/api-client-react";
+import { useGetAgreementByToken, getGetAgreementByTokenQueryKey } from "@workspace/api-client-react";
 import { format } from "date-fns";
 import { Layout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,10 @@ export default function View() {
   const { shareToken } = useParams<{ shareToken: string }>();
 
   const { data: agreement, isLoading, error } = useGetAgreementByToken(shareToken || "", {
-    query: { enabled: !!shareToken }
+    query: {
+      queryKey: getGetAgreementByTokenQueryKey(shareToken || ""),
+      enabled: !!shareToken,
+    },
   });
 
   const formatCurrency = (amount: number) => {

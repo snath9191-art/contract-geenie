@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
 import { Layout } from "@/components/layout";
-import { FileSignature, Plus, ArrowRight, Clock, CheckCircle2 } from "lucide-react";
+import { FileSignature, Plus, ArrowRight, Clock, CheckCircle2, ClipboardSignature } from "lucide-react";
 
 export default function Home() {
   const { data: stats, isLoading: statsLoading } = useGetAgreementStats();

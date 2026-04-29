@@ -47,3 +47,8 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# Local env files (may contain secrets — DATABASE_URL, RESEND_API_KEY, etc.)
+.env
+.env.local
+.env.*.local

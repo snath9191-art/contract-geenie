@@ -11,6 +11,13 @@ interface ConnectionSettings {
 let connectionSettings: ConnectionSettings | undefined;
 
 async function getCredentials(): Promise<{ apiKey: string; fromEmail: string }> {
+  // Local dev fallback: use direct env vars when Replit Connector is unavailable.
+  const directApiKey = process.env["RESEND_API_KEY"];
+  const directFromEmail = process.env["RESEND_FROM_EMAIL"];
+  if (directApiKey && directFromEmail) {
+    return { apiKey: directApiKey, fromEmail: directFromEmail };
+  }
+
   const hostname = process.env["REPLIT_CONNECTORS_HOSTNAME"];
   const xReplitToken = process.env["REPL_IDENTITY"]
     ? "repl " + process.env["REPL_IDENTITY"]

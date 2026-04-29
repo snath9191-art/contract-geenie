@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { randomBytes } from "node:crypto";
-import { db, agreementsTable, type AgreementRow } from "@workspace/db";
+import { db, agreementsTable, isMockDb, type AgreementRow } from "@workspace/db";
 import { eq, desc, sql } from "drizzle-orm";
 import {
   CreateAgreementBody,
@@ -9,6 +9,7 @@ import {
   SignAgreementParams,
 } from "@workspace/api-zod";
 import { sendContractorInvite, sendFullySignedCopies } from "../lib/email";
+import * as mockStore from "../lib/mock-store";
 
 const router: IRouter = Router();
 
@@ -37,11 +38,13 @@ function rowToAgreement(r: AgreementRow) {
 }
 
 router.get("/agreements", async (_req, res) => {
-  const rows = await db
-    .select()
-    .from(agreementsTable)
-    .orderBy(desc(agreementsTable.createdAt))
-    .limit(50);
+  const rows = isMockDb
+    ? mockStore.listAgreements().slice(0, 50)
+    : await db
+        .select()
+        .from(agreementsTable)
+        .orderBy(desc(agreementsTable.createdAt))
+        .limit(50);
   res.json(
     rows.map((r) => ({
       id: r.id,
@@ -57,6 +60,10 @@ router.get("/agreements", async (_req, res) => {
 });
 
 router.get("/agreements/stats", async (_req, res) => {
+  if (isMockDb) {
+    res.json(mockStore.getAgreementStats());
+    return;
+  }
   const result = await db
     .select({
       total: sql<number>`count(*)::int`,
@@ -78,26 +85,34 @@ router.get("/agreements/stats", async (_req, res) => {
 
 router.post("/agreements", async (req, res) => {
   const body = CreateAgreementBody.parse(req.body);
-  const shareToken = randomBytes(16).toString("hex");
-  const [row] = await db
-    .insert(agreementsTable)
-    .values({
-      shareToken,
-      title: body.title,
-      projectDescription: body.projectDescription,
-      propertyAddress: body.propertyAddress,
-      totalAmount: body.totalAmount.toFixed(2),
-      startDate: body.startDate,
-      endDate: body.endDate,
-      paymentTerms: body.paymentTerms,
-      homeownerName: body.homeownerName,
-      homeownerEmail: body.homeownerEmail,
-      homeownerSignature: body.homeownerSignature,
-      contractorName: body.contractorName,
-      contractorEmail: body.contractorEmail,
-      status: "pending_contractor",
-    })
-    .returning();
+
+  let row: AgreementRow | undefined;
+  if (isMockDb) {
+    row = mockStore.createAgreement(body);
+  } else {
+    const shareToken = randomBytes(16).toString("hex");
+    const inserted = await db
+      .insert(agreementsTable)
+      .values({
+        shareToken,
+        title: body.title,
+        projectDescription: body.projectDescription,
+        propertyAddress: body.propertyAddress,
+        totalAmount: body.totalAmount.toFixed(2),
+        startDate: body.startDate,
+        endDate: body.endDate,
+        paymentTerms: body.paymentTerms,
+        homeownerName: body.homeownerName,
+        homeownerEmail: body.homeownerEmail,
+        homeownerSignature: body.homeownerSignature,
+        contractorName: body.contractorName,
+        contractorEmail: body.contractorEmail,
+        status: "pending_contractor",
+      })
+      .returning();
+    row = inserted[0];
+  }
+
   if (!row) {
     res.status(500).json({ message: "Failed to create agreement" });
     return;
@@ -109,11 +124,17 @@ router.post("/agreements", async (req, res) => {
 
 router.get("/agreements/:shareToken", async (req, res) => {
   const { shareToken } = GetAgreementByTokenParams.parse(req.params);
-  const [row] = await db
-    .select()
-    .from(agreementsTable)
-    .where(eq(agreementsTable.shareToken, shareToken))
-    .limit(1);
+  let row: AgreementRow | null | undefined;
+  if (isMockDb) {
+    row = mockStore.getAgreementByToken(shareToken);
+  } else {
+    const result = await db
+      .select()
+      .from(agreementsTable)
+      .where(eq(agreementsTable.shareToken, shareToken))
+      .limit(1);
+    row = result[0];
+  }
   if (!row) {
     res.status(404).json({ message: "Agreement not found" });
     return;
@@ -125,15 +146,21 @@ router.post("/agreements/:shareToken/sign", async (req, res) => {
   const { shareToken } = SignAgreementParams.parse(req.params);
   const body = SignAgreementBody.parse(req.body);
 
-  const [row] = await db
-    .update(agreementsTable)
-    .set({
-      contractorSignature: body.contractorSignature,
-      contractorSignedAt: new Date(),
-      status: "fully_signed",
-    })
-    .where(eq(agreementsTable.shareToken, shareToken))
-    .returning();
+  let row: AgreementRow | null | undefined;
+  if (isMockDb) {
+    row = mockStore.signAgreement(shareToken, body.contractorSignature);
+  } else {
+    const result = await db
+      .update(agreementsTable)
+      .set({
+        contractorSignature: body.contractorSignature,
+        contractorSignedAt: new Date(),
+        status: "fully_signed",
+      })
+      .where(eq(agreementsTable.shareToken, shareToken))
+      .returning();
+    row = result[0];
+  }
 
   if (!row) {
     res.status(404).json({ message: "Agreement not found" });

@@ -20,7 +20,10 @@ export default function Sign() {
   const [signatureError, setSignatureError] = useState(false);
 
   const { data: agreement, isLoading, error } = useGetAgreementByToken(shareToken || "", {
-    query: { enabled: !!shareToken }
+    query: {
+      queryKey: getGetAgreementByTokenQueryKey(shareToken || ""),
+      enabled: !!shareToken,
+    },
   });
 
   const signAgreement = useSignAgreement();
